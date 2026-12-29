@@ -1,5 +1,7 @@
 import express from "express";
+import mongoose from "mongoose";
 import Product from "../models/product.js";
+import Category from "../models/Category.js";
 
 const router = express.Router();
 
@@ -29,11 +31,27 @@ router.get("/:id", async (req, res) => {
 // POST add new product
 router.post("/", async (req, res) => {
   try {
-    const { name, price, category } = req.body;
+    const { name, price, category, attributes } = req.body;
     if (!name || !price || !category)
       return res.status(400).json({ message: "Name, price, and category are required" });
 
-    const product = new Product(req.body);
+    let resolvedCategory = category;
+    if (!mongoose.Types.ObjectId.isValid(category)) {
+      const categoryRecord = await Category.findOne({ name: category });
+      if (!categoryRecord) {
+        return res.status(400).json({ message: "Invalid category" });
+      }
+      resolvedCategory = categoryRecord._id;
+    }
+
+    const product = new Product({
+      name,
+      price,
+      category: resolvedCategory,
+      description: req.body.description,
+      image: req.body.image,
+      attributes
+    });
     await product.save();
     res.status(201).json(product);
   } catch (err) {
@@ -45,7 +63,27 @@ router.post("/", async (req, res) => {
 // PUT update product
 router.put("/:id", async (req, res) => {
   try {
-    const product = await Product.findByIdAndUpdate(req.params.id, req.body, { new: true });
+    let resolvedCategory = req.body.category;
+    if (resolvedCategory && !mongoose.Types.ObjectId.isValid(resolvedCategory)) {
+      const categoryRecord = await Category.findOne({ name: resolvedCategory });
+      if (!categoryRecord) {
+        return res.status(400).json({ message: "Invalid category" });
+      }
+      resolvedCategory = categoryRecord._id;
+    }
+
+    const updates = {
+      name: req.body.name,
+      price: req.body.price,
+      description: req.body.description,
+      image: req.body.image,
+      category: resolvedCategory
+    };
+    if (Object.prototype.hasOwnProperty.call(req.body, "attributes")) {
+      updates.attributes = req.body.attributes;
+    }
+
+    const product = await Product.findByIdAndUpdate(req.params.id, updates, { new: true });
     if (!product) return res.status(404).json({ message: "Product not found" });
     res.json(product);
   } catch (err) {

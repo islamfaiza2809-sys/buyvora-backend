@@ -20,6 +20,10 @@ const productSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "Category",
       required: true
+    },
+    attributes: {
+      type: mongoose.Schema.Types.Mixed,
+      default: undefined
     }
   },
   { timestamps: true }
